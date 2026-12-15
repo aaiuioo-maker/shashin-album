@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="アルバム">
+<meta name="theme-color" content="#f7f4ef">
+<title>わたしのアルバム</title>
+<link rel="apple-touch-icon" id="touchIcon">
+<link rel="icon" id="favIcon">
+<style>
+:root{--bg:#f7f4ef;--card:#fff;--ink:#2b2622;--sub:#8a8178;--accent:#e8783a;--line:#e7e0d6;--red:#d9463b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;overscroll-behavior-y:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.view{min-height:100%;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+.hidden{display:none!important}
+header{position:sticky;top:0;z-index:5;background:rgba(247,244,239,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid transparent}
+header.scrolled{border-bottom-color:var(--line)}
+header h1{font-size:28px;margin:0;flex:1;font-weight:800;letter-spacing:.02em}
+header h2{font-size:18px;margin:0;flex:1;text-align:center;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.round{width:40px;height:40px;border-radius:50%;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.08);display:grid;place-items:center;font-size:22px;flex:none}
+.round.accent{background:var(--accent);color:#fff;font-size:26px}
+.back{color:var(--accent);font-size:17px;display:flex;align-items:center;gap:2px;flex:none;min-width:84px;height:40px}
+.back b{font-size:28px;line-height:1;margin-top:-3px}
+.sec{padding:6px 16px 0}
+.sec h3{font-size:14px;color:var(--sub);margin:14px 2px 10px;font-weight:700;display:flex;align-items:center;gap:6px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px 14px}
+@media(min-width:600px){.grid{grid-template-columns:repeat(4,1fr)}}
+.pins{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:0 16px 6px;scrollbar-width:none}
+.pins::-webkit-scrollbar{display:none}
+.pins .card{flex:0 0 62%;max-width:280px;scroll-snap-align:start}
+.card{position:relative}
+.cover{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:#e9e3da;box-shadow:0 2px 8px rgba(60,40,20,.10)}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}
+.cover .empty{position:absolute;inset:0;display:grid;place-items:center;font-size:40px;opacity:.5}
+.pinmark{position:absolute;top:8px;left:8px;background:rgba(255,255,255,.92);border-radius:20px;padding:3px 8px;font-size:12px;font-weight:700;color:var(--accent)}
+.meta{display:flex;align-items:flex-start;gap:4px;margin-top:7px}
+.meta div{flex:1;min-width:0}
+.name{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cnt{font-size:13px;color:var(--sub);margin-top:1px}
+.more{width:32px;height:28px;border-radius:8px;font-size:18px;color:var(--sub);letter-spacing:1px;flex:none}
+.blank{text-align:center;color:var(--sub);padding:60px 30px;line-height:1.8}
+.blank .big{font-size:56px}
+.blank button{margin-top:16px;background:var(--accent);color:#fff;border-radius:24px;padding:12px 26px;font-weight:700}
+.foot{text-align:center;color:var(--sub);font-size:12px;margin:28px 16px 0;line-height:1.7}
+.addbar{padding:4px 16px 12px;display:flex;gap:10px}
+.addbtn{flex:1;background:var(--accent);color:#fff;border-radius:12px;padding:12px;font-weight:700;font-size:16px;box-shadow:0 2px 6px rgba(232,120,58,.3)}
+.photos{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+@media(min-width:600px){.photos{grid-template-columns:repeat(5,1fr)}}
+.ph{position:relative;aspect-ratio:1;background:#e9e3da;overflow:hidden}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .star{position:absolute;right:4px;bottom:3px;font-size:15px;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.label{font-size:13px;color:var(--sub);font-weight:700;padding:12px 16px 6px}
+/* viewer */
+#viewer{position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column}
+#vtrack{flex:1;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
+#vtrack::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always;display:grid;place-items:center;overflow:hidden}
+.slide img{max-width:100%;max-height:100%;object-fit:contain;display:block;transition:transform .2s}
+.slide.zoom{overflow:auto;place-items:start}
+.slide.zoom img{max-width:none;max-height:none;width:220%}
+.vtop,.vbot{position:absolute;left:0;right:0;display:flex;align-items:center;color:#fff;z-index:2;transition:opacity .2s}
+.vtop{top:0;padding:calc(8px + env(safe-area-inset-top)) 12px 20px;background:linear-gradient(rgba(0,0,0,.55),transparent);justify-content:space-between}
+.vbot{bottom:0;padding:24px 8px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.6));justify-content:space-around}
+#viewer.bare .vtop,#viewer.bare .vbot{opacity:0;pointer-events:none}
+.vbtn{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;min-width:60px;color:#fff}
+.vbtn span{font-size:24px;line-height:1}
+.vclose{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.18);font-size:20px;color:#fff}
+#vcount{font-size:15px;font-weight:700}
+/* sheet & modal */
+.shade{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:30;display:flex;align-items:flex-end;justify-content:center;animation:fade .15s}
+@keyframes fade{from{opacity:0}}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sheet{width:100%;max-width:520px;padding:8px 10px calc(10px + env(safe-area-inset-bottom));animation:up .2s}
+.sgroup{background:rgba(255,255,255,.97);border-radius:14px;overflow:hidden;margin-bottom:8px}
+.stitle{font-size:13px;color:var(--sub);text-align:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+.sgroup button{display:block;width:100%;padding:16px;font-size:18px;color:#1a6fe0;border-bottom:1px solid var(--line);text-align:center}
+.sgroup button:last-child{border-bottom:0}
+.sgroup button.danger{color:var(--red)}
+.sgroup button.cancel{font-weight:700}
+.sgroup.scroll{max-height:55vh;overflow-y:auto}
+.modal{background:#fff;border-radius:16px;width:86%;max-width:340px;margin:auto;padding:20px 18px 14px;animation:up .2s;align-self:center}
+.modal h4{margin:0 0 12px;text-align:center;font-size:17px}
+.modal input{width:100%;font-size:17px;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;outline:none;-webkit-user-select:text;user-select:text}
+.modal input:focus{border-color:var(--accent)}
+.mrow{display:flex;gap:10px;margin-top:16px}
+.mrow button{flex:1;padding:12px;border-radius:10px;font-weight:700;background:#f0ebe4}
+.mrow button.ok{background:var(--accent);color:#fff}
+#toast{position:fixed;left:50%;bottom:calc(40px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(40,34,30,.92);color:#fff;padding:10px 18px;border-radius:22px;font-size:14px;z-index:50;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+#busy{position:fixed;inset:0;background:rgba(247,244,239,.85);z-index:40;display:grid;place-items:center;text-align:center;font-weight:700}
+.bar{width:220px;height:8px;background:var(--line);border-radius:4px;margin:14px auto 0;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+</style>
+</head>
+<body>
+
+<!-- ホーム：アルバムの一覧 -->
+<section id="home" class="view">
+  <header id="homeHead">
+    <h1>アルバム</h1>
+    <button class="round accent" id="newAlbum" aria-label="アルバムを作る">＋</button>
+  </header>
+  <div id="homeBody"></div>
+</section>
+
+<!-- アルバムの中 -->
+<section id="album" class="view hidden">
+  <header id="albumHead">
+    <button class="back" id="backBtn"><b>‹</b>アルバム</button>
+    <h2 id="albumTitle"></h2>
+    <div style="min-width:84px;display:flex;justify-content:flex-end"><button class="round" id="albumMore" aria-label="メニュー">⋯</button></div>
+  </header>
+  <div class="addbar"><button class="addbtn" id="addPhotos">＋ 写真を入れる</button></div>
+  <div id="albumBody"></div>
+</section>
+
+<!-- 写真を大きく見る -->
+<div id="viewer" class="hidden">
+  <div class="vtop">
+    <button class="vclose" id="vClose" aria-label="とじる">✕</button>
+    <div id="vcount"></div>
+    <div style="width:40px"></div>
+  </div>
+  <div id="vtrack"></div>
+  <div class="vbot">
+    <button class="vbtn" id="vFav"><span>☆</span>ピン止め</button>
+    <button class="vbtn" id="vCover"><span>🖼️</span>表紙にする</button>
+    <button class="vbtn" id="vCopy"><span>📁</span>ほかにも入れる</button>
+    <button class="vbtn" id="vShare"><span>⬆️</span>送る・保存</button>
+    <button class="vbtn" id="vDel"><span>🗑️</span>消す</button>
+  </div>
+</div>
+
+<input type="file" id="picker" accept="image/*" multiple class="hidden">
+<div id="toast" style="opacity:0"></div>
+<div id="busy" class="hidden"><div><div id="busyText">写真を入れています…</div><div class="bar"><i id="busyBar"></i></div></div></div>
+
+<script>
+'use strict';
+/* ========== 保存（IndexedDB） ========== */
+let db;
+function openDB(){
+  return new Promise((res,rej)=>{
+    const r=indexedDB.open('shashin-album',1);
+    r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('albums',{keyPath:'id'});d.createObjectStore('photos',{keyPath:'id'});};
+    r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);
+  });
+}
+function tx(store,mode,fn){
+  return new Promise((res,rej)=>{
+    const t=db.transaction(store,mode),r=fn(t.objectStore(store));let out;
+    if(r)r.onsuccess=()=>{out=r.result};
+    t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error);
+  });
+}
+const getAll=st=>tx(st,'readonly',s=>s.getAll());
+const getOne=(st,k)=>tx(st,'readonly',s=>s.get(k));
+const putOne=(st,v)=>tx(st,'readwrite',s=>s.put(v));
+const delOne=(st,k)=>tx(st,'readwrite',s=>s.delete(k));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+
+let albums=[];
+let cur=null;          // 開いているアルバム
+let order=[];          // 開いているアルバムの写真の並び
+let vIndex=0;
+
+/* ========== 小さな道具 ========== */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let toastT;
+function toast(msg){const t=$('toast');t.textContent=msg;t.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>t.style.opacity=0,1800);}
+const thumbCache=new Map();
+async function thumbURL(id){
+  if(thumbCache.has(id))return thumbCache.get(id);
+  const p=await getOne('photos',id);if(!p)return '';
+  const u=URL.createObjectURL(p.thumb);thumbCache.set(id,u);return u;
+}
+function coverId(a){
+  if(a.cover&&a.photoIds.includes(a.cover))return a.cover;
+  return a.photoIds[a.photoIds.length-1];
+}
+
+/* 下から出るメニュー */
+function sheet(title,items){
+  return new Promise(res=>{
+    const sh=document.createElement('div');sh.className='shade';
+    const g=document.createElement('div');g.className='sheet';
+    const box=document.createElement('div');box.className='sgroup'+(items.length>6?' scroll':'');
+    if(title){const t=document.createElement('div');t.className='stitle';t.textContent=title;box.appendChild(t);}
+    const close=v=>{sh.remove();res(v)};
+    items.forEach((it,i)=>{const b=document.createElement('button');b.textContent=it.label;if(it.danger)b.className='danger';b.onclick=()=>close(i);box.appendChild(b);});
+    const c=document.createElement('div');c.className='sgroup';const cb=document.createElement('button');cb.className='cancel';cb.textContent='やめる';cb.onclick=()=>close(-1);c.appendChild(cb);
+    g.append(box,c);sh.appendChild(g);sh.onclick=e=>{if(e.target===sh)close(-1)};
+    document.body.appendChild(sh);
+  }).then(i=>{if(i>=0&&items[i].fn)return items[i].fn();});
+}
+/* 名前を入れる小窓 */
+function askName(title,init=''){
+  return new Promise(res=>{
+    const sh=document.createElement('div');sh.className='shade';
+    sh.innerHTML=`<div class="modal"><h4>${esc(title)}</h4><input type="text" maxlength="40" placeholder="たとえば：家族・旅行・ペット"><div class="mrow"><button>やめる</button><button class="ok">決める</button></div></div>`;
+    const inp=sh.querySelector('input');inp.value=init;
+    const [no,ok]=sh.querySelectorAll('.mrow button');
+    const close=v=>{sh.remove();res(v)};
+    no.onclick=()=>close(null);
+    ok.onclick=()=>{const v=inp.value.trim();if(!v){inp.focus();return;}close(v)};
+    inp.onkeydown=e=>{if(e.key==='Enter')ok.click()};
+    document.body.appendChild(sh);setTimeout(()=>inp.focus(),50);
+  });
+}
+
+/* ========== ホーム ========== */
+async function renderHome(){
+  const body=$('homeBody');
+  if(!albums.length){
+    body.innerHTML=`<div class="blank"><div class="big">📷</div>まだアルバムがありません。<br>「＋」でアルバムを作って、<br>写真を入れましょう。<br><button id="firstBtn">アルバムを作る</button></div>`;
+    $('firstBtn').onclick=newAlbum;
+    return;
+  }
+  const pinned=albums.filter(a=>a.pinned).sort((a,b)=>(b.pinnedAt||0)-(a.pinnedAt||0));
+  const rest=albums.filter(a=>!a.pinned).sort((a,b)=>(b.updated||0)-(a.updated||0));
+  let h='';
+  if(pinned.length)h+=`<div class="sec"><h3>📌 ピン止め</h3><div class="pins">${pinned.map(cardHTML).join('')}</div></div>`;
+  if(rest.length)h+=`<div class="sec"><h3>${pinned.length?'ほかのアルバム':'すべてのアルバム'}</h3><div class="grid">${rest.map(cardHTML).join('')}</div></div>`;
+  h+=`<div class="foot" id="foot">写真はこのアプリの中にしまってあります。<br>iPhone の写真アプリから消しても、ここには残ります。<br><span id="usage"></span></div>`;
+  body.innerHTML=h;
+  body.querySelectorAll('.card').forEach(el=>{
+    const a=albums.find(x=>x.id===el.dataset.id);
+    el.querySelector('.cover').onclick=()=>openAlbum(a);
+    el.querySelector('.name').onclick=()=>openAlbum(a);
+    el.querySelector('.more').onclick=e=>{e.stopPropagation();albumMenu(a)};
+    let lp;el.addEventListener('touchstart',()=>{lp=setTimeout(()=>albumMenu(a),550)},{passive:true});
+    ['touchend','touchmove','touchcancel'].forEach(ev=>el.addEventListener(ev,()=>clearTimeout(lp),{passive:true}));
+    el.addEventListener('contextmenu',e=>e.preventDefault());
+    const cid=coverId(a);
+    if(cid)thumbURL(cid).then(u=>{if(u)el.querySelector('.cover').insertAdjacentHTML('afterbegin',`<img src="${u}" alt="">`)});
+  });
+  showUsage();
+}
+function cardHTML(a){
+  const n=a.photoIds.length;
+  return `<div class="card" data-id="${a.id}"><div class="cover">${n?'':'<div class="empty">🖼️</div>'}${a.pinned?'<span class="pinmark">📌 ピン</span>':''}</div>
+  <div class="meta"><div><div class="name">${esc(a.name)}</div><div class="cnt">${n}枚</div></div><button class="more" aria-label="メニュー">⋯</button></div></div>`;
+}
+async function showUsage(){
+  try{const e=await navigator.storage.estimate();const mb=(e.usage||0)/1048576;
+    const u=$('usage');if(u)u.textContent=`使っている容量：${mb<1000?mb.toFixed(0)+' MB':(mb/1024).toFixed(1)+' GB'}`;}catch(e){}
+}
+async function newAlbum(){
+  const name=await askName('新しいアルバム');if(!name)return;
+  const a={id:uid(),name,pinned:false,pinnedAt:0,cover:null,photoIds:[],favs:[],created:Date.now(),updated:Date.now()};
+  albums.push(a);await putOne('albums',a);
+  openAlbum(a);toast('アルバムを作りました');
+}
+function albumMenu(a){
+  return sheet(a.name,[
+    {label:a.pinned?'ピン止めをはずす':'📌 ピン止めする',fn:()=>togglePin(a)},
+    {label:'名前を変える',fn:()=>renameAlbum(a)},
+    {label:'アルバムを消す',danger:true,fn:()=>deleteAlbum(a)},
+  ]);
+}
+async function togglePin(a){
+  a.pinned=!a.pinned;a.pinnedAt=a.pinned?Date.now():0;await putOne('albums',a);
+  toast(a.pinned?'ピン止めしました':'ピン止めをはずしました');refresh();
+}
+async function renameAlbum(a){
+  const name=await askName('名前を変える',a.name);if(!name)return;
+  a.name=name;await putOne('albums',a);refresh();
+}
+async function deleteAlbum(a){
+  await sheet(`「${a.name}」を消しますか？\n中の写真 ${a.photoIds.length}枚も、このアプリから消えます（iPhone の写真アプリの写真は消えません）。`,[
+    {label:'アルバムを消す',danger:true,fn:async()=>{
+      albums=albums.filter(x=>x!==a);await delOne('albums',a.id);
+      for(const id of a.photoIds)await dropIfOrphan(id);
+      if(cur===a)closeAlbum();else refresh();
+      toast('消しました');
+    }}
+  ]);
+}
+async function dropIfOrphan(id){
+  if(albums.some(x=>x.photoIds.includes(id)))return;
+  await delOne('photos',id);
+  if(thumbCache.has(id)){URL.revokeObjectURL(thumbCache.get(id));thumbCache.delete(id);}
+}
+function refresh(){if(cur)renderAlbum();else renderHome();}
+
+/* ========== アルバムの中 ========== */
+function openAlbum(a){
+  cur=a;$('home').classList.add('hidden');$('album').classList.remove('hidden');
+  window.scrollTo(0,0);renderAlbum();
+  history.pushState({album:a.id},'');
+}
+function closeAlbum(){
+  cur=null;$('album').classList.add('hidden');$('home').classList.remove('hidden');renderHome();
+}
+function makeOrder(a){
+  const favs=(a.favs||[]).filter(id=>a.photoIds.includes(id));
+  const others=a.photoIds.filter(id=>!favs.includes(id)).reverse(); // 新しい順
+  return {favs,others,all:[...favs,...others]};
+}
+function renderAlbum(){
+  const a=cur;$('albumTitle').textContent=a.name;
+  const {favs,others,all}=makeOrder(a);order=all;
+  const body=$('albumBody');
+  if(!all.length){body.innerHTML=`<div class="blank"><div class="big">🖼️</div>まだ写真がありません。<br>「＋ 写真を入れる」から<br>iPhone の写真を選んでください。<br>いっぺんに何枚でも選べます。</div>`;return;}
+  const tile=(id,i)=>`<div class="ph" data-i="${i}" data-id="${id}">${favs.includes(id)?'<span class="star">⭐</span>':''}</div>`;
+  let h='';
+  if(favs.length){h+=`<div class="label">⭐ ピン止めした写真</div><div class="photos">${favs.map((id,i)=>tile(id,i)).join('')}</div>`;}
+  if(others.length){h+=`${favs.length?'<div class="label">ほかの写真（新しい順）</div>':''}<div class="photos">${others.map((id,i)=>tile(id,i+favs.length)).join('')}</div>`;}
+  h+=`<div class="foot">${all.length}枚</div>`;
+  body.innerHTML=h;
+  const io=new IntersectionObserver(ents=>ents.forEach(en=>{if(!en.isIntersecting)return;io.unobserve(en.target);
+    thumbURL(en.target.dataset.id).then(u=>{if(u)en.target.insertAdjacentHTML('afterbegin',`<img src="${u}" alt="">`)});}),{rootMargin:'400px'});
+  body.querySelectorAll('.ph').forEach(el=>{io.observe(el);el.onclick=()=>openViewer(+el.dataset.i);});
+}
+
+/* ========== 写真を入れる ========== */
+$('addPhotos').onclick=()=>{$('picker').value='';$('picker').click();};
+$('picker').onchange=async e=>{
+  const files=[...e.target.files];if(!files.length||!cur)return;
+  try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist();}catch(_){}
+  const a=cur;let ok=0,ng=0;
+  $('busy').classList.remove('hidden');
+  for(let i=0;i<files.length;i++){
+    $('busyText').textContent=`写真を入れています… ${i+1} / ${files.length}`;
+    $('busyBar').style.width=(i/files.length*100)+'%';
+    try{
+      const {full,thumb}=await processImage(files[i]);
+      const id=uid();
+      await putOne('photos',{id,full,thumb,added:Date.now(),name:files[i].name||''});
+      a.photoIds.push(id);ok++;
+    }catch(err){console.error(err);ng++;}
+  }
+  $('busyBar').style.width='100%';
+  a.updated=Date.now();await putOne('albums',a);
+  $('busy').classList.add('hidden');
+  renderAlbum();
+  toast(ng?`${ok}枚入れました（${ng}枚は読めませんでした）`:`${ok}枚入れました`);
+};
+function loadImg(file){
+  return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();
+    im.onload=()=>{res(im)};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('読めない'))};im.src=u;});
+}
+function toBlob(cv,q){return new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error('toBlob')),'image/jpeg',q));}
+async function processImage(file){
+  let src;
+  try{src=await createImageBitmap(file);}catch(_){src=await loadImg(file);}
+  const W=src.width||src.naturalWidth,H=src.height||src.naturalHeight;
+  // 大きな写真は長い辺 2560px にして入れる（容量のため）
+  const MAX=2560,s=Math.min(1,MAX/Math.max(W,H));
+  let full;
+  if(s===1&&/jpe?g|png|webp/i.test(file.type)&&file.size<6e6){full=file;}
+  else{const cv=document.createElement('canvas');cv.width=Math.round(W*s);cv.height=Math.round(H*s);
+    cv.getContext('2d').drawImage(src,0,0,cv.width,cv.height);full=await toBlob(cv,.9);}
+  // 一覧用の小さな正方形
+  const T=360,tc=document.createElement('canvas');tc.width=tc.height=T;
+  const m=Math.min(W,H);tc.getContext('2d').drawImage(src,(W-m)/2,(H-m)/2,m,m,0,0,T,T);
+  const thumb=await toBlob(tc,.82);
+  if(src.close)src.close();
+  return {full,thumb};
+}
+
+/* ========== 大きく見る ========== */
+const fullCache=new Map();
+async function fullURL(id){
+  if(fullCache.has(id))return fullCache.get(id);
+  const p=await getOne('photos',id);if(!p)return '';
+  const u=URL.createObjectURL(p.full);fullCache.set(id,u);return u;
+}
+function trimFull(keep){
+  for(const [id,u] of fullCache){if(!keep.includes(id)){URL.revokeObjectURL(u);fullCache.delete(id);}}
+}
+function openViewer(i){
+  vIndex=i;const tr=$('vtrack');
+  tr.innerHTML=order.map((id,k)=>`<div class="slide" data-k="${k}"><img alt=""></div>`).join('');
+  $('viewer').classList.remove('hidden');$('viewer').classList.remove('bare');
+  document.body.style.overflow='hidden';
+  requestAnimationFrame(()=>{tr.scrollLeft=i*tr.clientWidth;loadAround();updateBar();});
+  history.pushState({viewer:1},'');
+}
+function closeViewer(fromPop){
+  $('viewer').classList.add('hidden');$('vtrack').innerHTML='';document.body.style.overflow='';
+  trimFull([]);
+  if(!fromPop&&history.state&&history.state.viewer)history.back();
+}
+async function loadAround(){
+  const slides=$('vtrack').children,keep=[];
+  for(let k=vIndex-1;k<=vIndex+1;k++){
+    if(k<0||k>=order.length)continue;const id=order[k];keep.push(id);
+    const img=slides[k].querySelector('img');
+    if(!img.getAttribute('src')){const t=await thumbURL(id);if(!img.getAttribute('src'))img.src=t;}
+    if(!img.dataset.full){img.dataset.full=1;fullURL(id).then(u=>{if(u)img.src=u;});}
+  }
+  // 離れた写真は小さな絵にもどしてメモリを空ける
+  [...slides].forEach((sl,k)=>{if(Math.abs(k-vIndex)>3){const img=sl.querySelector('img');if(img.dataset.full){delete img.dataset.full;img.removeAttribute('src');}}});
+  trimFull(order.slice(Math.max(0,vIndex-3),vIndex+4));
+}
+function updateBar(){
+  $('vcount').textContent=`${vIndex+1} / ${order.length}`;
+  const fav=(cur.favs||[]).includes(order[vIndex]);
+  $('vFav').innerHTML=fav?'<span>⭐</span>ピンをはずす':'<span>☆</span>ピン止め';
+}
+let scT;
+$('vtrack').addEventListener('scroll',()=>{
+  clearTimeout(scT);scT=setTimeout(()=>{
+    const tr=$('vtrack'),k=Math.round(tr.scrollLeft/tr.clientWidth);
+    if(k!==vIndex){const old=tr.children[vIndex];if(old)old.classList.remove('zoom');vIndex=k;loadAround();updateBar();}
+  },80);
+},{passive:true});
+// 1回タップで帯を出したり消したり、2回タップで大きく
+let lastTap=0,tapT;
+$('vtrack').addEventListener('click',e=>{
+  const sl=e.target.closest('.slide');if(!sl)return;
+  const now=Date.now();
+  if(now-lastTap<300){clearTimeout(tapT);lastTap=0;
+    const z=sl.classList.toggle('zoom');
+    if(z){const img=sl.querySelector('img');requestAnimationFrame(()=>{sl.scrollLeft=(img.offsetWidth-sl.clientWidth)/2;sl.scrollTop=(img.offsetHeight-sl.clientHeight)/2;});}
+    return;}
+  lastTap=now;tapT=setTimeout(()=>$('viewer').classList.toggle('bare'),300);
+});
+window.addEventListener('resize',()=>{if(!$('viewer').classList.contains('hidden')){const tr=$('vtrack');tr.scrollLeft=vIndex*tr.clientWidth;}});
+$('vClose').onclick=()=>{closeViewer();renderAlbum();};
+$('vFav').onclick=async()=>{
+  const id=order[vIndex];cur.favs=cur.favs||[];
+  const on=!cur.favs.includes(id);
+  if(on)cur.favs.push(id);else cur.favs=cur.favs.filter(x=>x!==id);
+  await putOne('albums',cur);updateBar();
+  toast(on?'アルバムのいちばん上にピン止めしました':'ピン止めをはずしました');
+};
+$('vCover').onclick=async()=>{cur.cover=order[vIndex];await putOne('albums',cur);toast('このアルバムの表紙にしました');};
+$('vCopy').onclick=()=>{
+  const others=albums.filter(a=>a!==cur);const id=order[vIndex];
+  const items=others.map(a=>({label:(a.photoIds.includes(id)?'✓ ':'')+a.name,fn:async()=>{
+    if(a.photoIds.includes(id)){toast('もう入っています');return;}
+    a.photoIds.push(id);a.updated=Date.now();await putOne('albums',a);toast(`「${a.name}」にも入れました`);}}));
+  items.push({label:'＋ 新しいアルバムを作って入れる',fn:async()=>{
+    const name=await askName('新しいアルバム');if(!name)return;
+    const a={id:uid(),name,pinned:false,pinnedAt:0,cover:null,photoIds:[id],favs:[],created:Date.now(),updated:Date.now()};
+    albums.push(a);await putOne('albums',a);toast(`「${name}」を作って入れました`);}});
+  sheet('どのアルバムにも入れますか？',items);
+};
+$('vShare').onclick=async()=>{
+  const p=await getOne('photos',order[vIndex]);if(!p)return;
+  const f=new File([p.full],(p.name&&/\.(jpe?g|png|webp)$/i.test(p.name))?p.name:'photo.jpg',{type:p.full.type||'image/jpeg'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});}catch(_){}}
+  else{const u=URL.createObjectURL(f);const a=document.createElement('a');a.href=u;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),3000);}
+};
+$('vDel').onclick=()=>sheet('この写真をアルバムから消しますか？\n（iPhone の写真アプリの写真は消えません）',[
+  {label:'写真を消す',danger:true,fn:async()=>{
+    const id=order[vIndex];
+    cur.photoIds=cur.photoIds.filter(x=>x!==id);cur.favs=(cur.favs||[]).filter(x=>x!==id);if(cur.cover===id)cur.cover=null;
+    await putOne('albums',cur);await dropIfOrphan(id);
+    order=makeOrder(cur).all;toast('消しました');
+    if(!order.length){closeViewer();renderAlbum();return;}
+    const k=Math.min(vIndex,order.length-1);closeViewer();renderAlbum();setTimeout(()=>openViewer(k),60);
+  }}
+]);
+
+/* ========== もどる・メニュー ========== */
+$('backBtn').onclick=()=>history.back();
+$('albumMore').onclick=()=>albumMenu(cur);
+$('newAlbum').onclick=newAlbum;
+window.addEventListener('popstate',()=>{
+  if(!$('viewer').classList.contains('hidden')){closeViewer(true);renderAlbum();return;}
+  if(cur)closeAlbum();
+});
+const watchScroll=()=>{const y=window.scrollY>4;$('homeHead').classList.toggle('scrolled',y);$('albumHead').classList.toggle('scrolled',y);};
+window.addEventListener('scroll',watchScroll,{passive:true});
+
+/* ========== ホーム画面のアイコン ========== */
+function drawIcon(S){
+  const c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');const u=S/100;
+  const bg=g.createLinearGradient(0,0,S,S);bg.addColorStop(0,'#ffd9a8');bg.addColorStop(1,'#f08a4b');
+  g.fillStyle=bg;g.fillRect(0,0,S,S);
+  const photo=(x,y,w,h,rot,c1,c2)=>{g.save();g.translate(x*u,y*u);g.rotate(rot);
+    g.shadowColor='rgba(80,30,0,.3)';g.shadowBlur=4*u;g.shadowOffsetY=1.5*u;
+    g.fillStyle='#fff';g.fillRect(-w/2*u,-h/2*u,w*u,h*u);g.shadowColor='transparent';
+    const p=4;const gr=g.createLinearGradient(0,-h/2*u,0,h/2*u);gr.addColorStop(0,c1);gr.addColorStop(1,c2);
+    g.fillStyle=gr;g.fillRect((-w/2+p)*u,(-h/2+p)*u,(w-2*p)*u,(h-2*p-8)*u);g.restore();};
+  photo(40,56,46,50,-.22,'#9ad0f5','#5aa0d8');
+  photo(60,54,46,50,.16,'#b8e6a0','#5fae6a');
+  // 手前の写真：山と太陽
+  g.save();g.translate(50,50);g.restore();
+  photo(50,50,50,54,0,'#ffe9b0','#ffc46b');
+  g.save();g.translate(50*u,50*u);
+  g.fillStyle='#ff8a3d';g.beginPath();g.arc(8*u,-12*u,5*u,0,7);g.fill();
+  g.fillStyle='#6b9e5a';g.beginPath();g.moveTo(-21*u,11*u);g.lineTo(-8*u,-6*u);g.lineTo(2*u,5*u);g.lineTo(9*u,-1*u);g.lineTo(21*u,11*u);g.closePath();g.fill();
+  g.restore();
+  // ピン
+  g.save();g.translate(68*u,22*u);g.rotate(.5);
+  g.fillStyle='#888';g.fillRect(-1*u,4*u,2*u,10*u);
+  g.fillStyle='#e23b3b';g.beginPath();g.arc(0,0,7*u,0,7);g.fill();
+  g.fillStyle='rgba(255,255,255,.55)';g.beginPath();g.arc(-2.3*u,-2.3*u,2.2*u,0,7);g.fill();
+  g.restore();
+  return c.toDataURL('image/png');
+}
+(function setIcons(){
+  try{$('touchIcon').href=drawIcon(180);$('favIcon').href=drawIcon(64);
+    const m={name:'わたしのアルバム',short_name:'アルバム',display:'standalone',background_color:'#f7f4ef',theme_color:'#f7f4ef',start_url:location.href.split('#')[0],
+      icons:[{src:drawIcon(512),sizes:'512x512',type:'image/png'}]};
+    const l=document.createElement('link');l.rel='manifest';l.href=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/manifest+json'}));document.head.appendChild(l);
+  }catch(e){}
+})();
+
+/* ========== はじめ ========== */
+(async()=>{
+  try{db=await openDB();albums=await getAll('albums');}
+  catch(e){$('homeBody').innerHTML='<div class="blank">保存の場所が使えませんでした。<br>Safari の「プライベート」モードでは使えません。</div>';return;}
+  history.replaceState({home:1},'');
+  renderHome();
+})();
+</script>
+</body>
+</html>
