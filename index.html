@@ -95,13 +95,167 @@ header h2{font-size:18px;margin:0;flex:1;text-align:center;font-weight:700;white
 #busy{position:fixed;inset:0;background:rgba(247,244,239,.85);z-index:40;display:grid;place-items:center;text-align:center;font-weight:700}
 .bar{width:220px;height:8px;background:var(--line);border-radius:4px;margin:14px auto 0;overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+#homeHead{gap:4px;padding-left:8px}
+#homeHead h1{margin-left:4px}
+
+/* === Claude Code のキャラクター（ヘッダー左上） === */
+.cc-wrap { width: 62px; height: 40px; flex-shrink: 0; display: flex; justify-content: center; }
+.cc-mascot { display: flex; flex-direction: column; align-items: center; gap: 3px; text-decoration: none; padding-top: 4px; }
+.cc-mascot svg { width: 36px; height: 27px; shape-rendering: crispEdges; overflow: visible; transform-origin: center; }
+.cc-mascot .cc-label { font-family: -apple-system, "Segoe UI", sans-serif; font-size: 7px; font-weight: 700; letter-spacing: 0.05em; color: #d97757; opacity: 0.8; white-space: nowrap; }
+.cc-body { fill: #d97757; }
+.cc-eye { fill: #1a1612; transform-box: fill-box; transform-origin: center; }
+.cc-eye { animation: cc-blink 4s infinite; }
+@keyframes cc-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+
+/* === GitHub のマーク（オレンジのキャラクターの右） === */
+.gh-mascot { --gh-disc: #24292f; --gh-cat: #f7f4ef; --gh-text: #57606a; }
+.gh-wrap { width: 50px; height: 46px; flex-shrink: 0; display: flex; justify-content: center; align-items: flex-end; margin-right: 6px; }
+.gh-mascot { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 46px; gap: 3px; text-decoration: none; }
+.gh-mascot svg { width: 24px; height: 24px; overflow: visible; }
+.gh-label { font-family: -apple-system, "Segoe UI", sans-serif; font-size: 7px; font-weight: 700; letter-spacing: 0.05em; color: var(--gh-text); opacity: 0.8; white-space: nowrap; }
+.gh-disc, .gh-dot { fill: var(--gh-disc); }
+.gh-cat { fill: var(--gh-cat); }
+.gh-tail-line { fill: none; stroke: var(--gh-cat); stroke-width: 0.8; stroke-linecap: round; }
+.gh-all { transform-box: view-box; transform-origin: 8px 8px; }
+.gh-head { transform-box: view-box; transform-origin: 8px 10.4px; animation: gh-tilt 5s ease-in-out infinite; }
+.gh-tail { transform-box: view-box; transform-origin: 6.5px 12.35px; animation: gh-wag 1.4s ease-in-out infinite alternate; }
+.gh-eyes { fill: var(--gh-disc); transform-box: fill-box; transform-origin: center; animation: gh-wink 6s 2s infinite; }
+.gh-mascot.spin .gh-all { animation: gh-spin 0.7s cubic-bezier(0.34,1.4,0.64,1); }
+.cc-wrap { height: 46px; align-items: flex-end; }
+.cc-mascot { height: 46px; justify-content: flex-end; padding-top: 0; gap: 3px; }
+@keyframes gh-tilt { 0%,60%,100% { transform: rotate(0); } 68% { transform: rotate(-9deg); } 78% { transform: rotate(-9deg); } 86% { transform: rotate(6deg); } 92% { transform: rotate(0); } }
+@keyframes gh-wag { from { transform: rotate(-14deg); } to { transform: rotate(12deg); } }
+@keyframes gh-wink { 0%,88%,100% { transform: scaleY(0); } 90%,95% { transform: scaleY(1); } }
+@keyframes gh-spin { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(180deg) scale(1.15); } 100% { transform: rotate(360deg) scale(1); } }
 </style>
 </head>
 <body>
+<!-- ===== キャラクターの自己紹介（左上の Claude Code と GitHub のマークをタップすると出る。cc-intro） ===== -->
+<style>
+  #ccIntro {
+    display: none; position: fixed; inset: 0; z-index: 99999;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    align-items: center; justify-content: center; padding: 20px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Yu Gothic', sans-serif;
+  }
+  #ccIntro.show { display: flex; animation: ccIntroFade 0.2s; }
+  @keyframes ccIntroFade { from { opacity: 0; } to { opacity: 1; } }
+  #ccIntro .ccx-box {
+    width: 100%; max-width: 330px; box-sizing: border-box;
+    background: #0b1120; border: 3px double #f8f8f8; border-radius: 6px;
+    padding: 18px 16px 14px; text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+  }
+  #ccIntro .ccx-pic { height: 104px; display: none; align-items: flex-end; justify-content: center; margin-bottom: 8px; }
+  #ccIntro .ccx-box[data-who="cc"] .ccx-pic-cc, #ccIntro .ccx-box[data-who="gh"] .ccx-pic-gh { display: flex; }
+  #ccIntro .ccx-pic-cc svg { width: 153px; height: 103.5px; shape-rendering: crispEdges; overflow: visible; }
+  #ccIntro .ccx-pic .gh-mascot { --gh-disc: #e6edf3; --gh-cat: #0b1120; height: auto; display: block; }
+  #ccIntro .ccx-pic .gh-mascot svg { width: 88px; height: 88px; overflow: visible; }
+  #ccIntro .ccx-name { font-size: 17px; font-weight: 800; margin-bottom: 8px; letter-spacing: 1px; }
+  #ccIntro .ccx-box[data-who="cc"] .ccx-name { color: #d97757; }
+  #ccIntro .ccx-box[data-who="gh"] .ccx-name { color: #e6edf3; }
+  #ccIntro .ccx-msg {
+    text-align: left; min-height: 8.8em; box-sizing: border-box;
+    background: #000; border: 2px solid #475569; border-radius: 4px;
+    padding: 10px 12px;
+    color: #f8f8f8; font-size: 14px; font-weight: 700; line-height: 1.75;
+    white-space: pre-line;
+  }
+  #ccIntro .ccx-actions { display: flex; gap: 8px; margin-top: 12px; }
+  #ccIntro .ccx-btn {
+    flex: 1; padding: 11px 8px; border-radius: 10px; box-sizing: border-box;
+    font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: none;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #ccIntro .ccx-link { background: rgba(51, 65, 85, 0.6); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }
+  #ccIntro .ccx-close { background: #f8f8f8; color: #0b1120; border: none; }
+  #ccIntro .ccx-btn:active { transform: scale(0.97); }
+</style>
+<div id="ccIntro">
+  <div class="ccx-box" data-who="cc">
+    <div class="ccx-pic ccx-pic-cc"><svg class="cc-anim" viewBox="0 -7 34 23" aria-hidden="true"></svg></div>
+    <div class="ccx-pic ccx-pic-gh"><span class="gh-mascot">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <defs><clipPath id="ghClipIntro"><circle cx="8" cy="8" r="8"/></clipPath></defs>
+          <g class="gh-all">
+            <circle class="gh-disc" cx="8" cy="8" r="8"/>
+            <g clip-path="url(#ghClipIntro)">
+              <path class="gh-cat" d="M6.75 10.3 C6.45 10.7 6.3 11.2 6.3 11.8 L6.3 15.1 Q6.3 15.6 6.8 15.6 L9.2 15.6 Q9.7 15.6 9.7 15.1 L9.7 11.8 C9.7 11.2 9.55 10.7 9.25 10.3 Z"/>
+              <g class="gh-head">
+                <path class="gh-cat" d="M4.15 4.75 C3.85 3.85 3.95 2.85 4.3 2.1 C4.3 2.1 5.05 1.95 6.35 2.9 C6.9 2.75 7.45 2.68 8 2.68 C8.55 2.68 9.1 2.75 9.65 2.9 C10.95 1.95 11.7 2.1 11.7 2.1 C12.05 2.85 12.15 3.85 11.85 4.75 C12.4 5.3 12.75 6.0 12.75 6.95 C12.75 9.75 10.95 10.45 8 10.55 C5.05 10.45 3.25 9.75 3.25 6.95 C3.25 6.0 3.6 5.3 4.15 4.75 Z"/>
+                <rect class="gh-eyes" x="5.5" y="6.1" width="1" height="1.5" rx="0.5"/>
+                <rect class="gh-eyes" x="9.5" y="6.1" width="1" height="1.5" rx="0.5"/>
+              </g>
+              <g class="gh-tail">
+                <path class="gh-tail-line" d="M6.5 12.35 C5.3 12.55 4.65 12.0 4.25 11.25 C3.95 10.7 3.6 10.35 3.0 10.25"/>
+                <circle class="gh-dot" cx="5.5" cy="12.2" r="0.17"/>
+                <circle class="gh-dot" cx="4.75" cy="11.75" r="0.17"/>
+                <circle class="gh-dot" cx="4.25" cy="11.05" r="0.17"/>
+                <circle class="gh-dot" cx="3.7" cy="10.5" r="0.17"/>
+              </g>
+            </g>
+          </g>
+        </svg>
+    </span></div>
+    <div class="ccx-name"></div>
+    <div class="ccx-msg"></div>
+    <div class="ccx-actions">
+      <a class="ccx-btn ccx-link" href="#" target="_blank" rel="noopener">公式ページを見る</a>
+      <button type="button" class="ccx-btn ccx-close">とじる</button>
+    </div>
+  </div>
+</div>
+<!-- ===== ここまで キャラクターの自己紹介 ===== -->
 
 <!-- ホーム：アルバムの一覧 -->
 <section id="home" class="view">
   <header id="homeHead">
+    <div class="cc-wrap">
+      <a class="cc-mascot" href="https://claude.com/claude-code" target="_blank" rel="noopener" title="Claude Code で作成" aria-label="Claude Code で作成">
+        <svg viewBox="0 -1 12 9" aria-hidden="true">
+          <rect class="cc-body cc-leg" x="2" y="6" width="1" height="2"/>
+          <rect class="cc-body cc-leg" x="4" y="6" width="1" height="2"/>
+          <rect class="cc-body cc-leg" x="7" y="6" width="1" height="2"/>
+          <rect class="cc-body cc-leg" x="9" y="6" width="1" height="2"/>
+          <g class="cc-hop">
+            <rect class="cc-body" x="2" y="0" width="8" height="6"/>
+            <rect class="cc-body cc-arm-l" x="0" y="2" width="2" height="2"/>
+            <rect class="cc-body cc-arm-r" x="10" y="2" width="2" height="2"/>
+            <rect class="cc-eye" x="3" y="1" width="1" height="1"/>
+            <rect class="cc-eye" x="8" y="1" width="1" height="1"/>
+          </g>
+        </svg>
+        <span class="cc-label">Claude Code</span>
+      </a>
+    </div>
+    <div class="gh-wrap">
+      <a class="gh-mascot" href="https://github.com/aaiuioo-maker/shashin-album" target="_blank" rel="noopener" title="GitHub で公開" aria-label="GitHub で公開">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <defs><clipPath id="ghClip"><circle cx="8" cy="8" r="8"/></clipPath></defs>
+          <g class="gh-all">
+            <circle class="gh-disc" cx="8" cy="8" r="8"/>
+            <g clip-path="url(#ghClip)">
+              <path class="gh-cat" d="M6.75 10.3 C6.45 10.7 6.3 11.2 6.3 11.8 L6.3 15.1 Q6.3 15.6 6.8 15.6 L9.2 15.6 Q9.7 15.6 9.7 15.1 L9.7 11.8 C9.7 11.2 9.55 10.7 9.25 10.3 Z"/>
+              <g class="gh-head">
+                <path class="gh-cat" d="M4.15 4.75 C3.85 3.85 3.95 2.85 4.3 2.1 C4.3 2.1 5.05 1.95 6.35 2.9 C6.9 2.75 7.45 2.68 8 2.68 C8.55 2.68 9.1 2.75 9.65 2.9 C10.95 1.95 11.7 2.1 11.7 2.1 C12.05 2.85 12.15 3.85 11.85 4.75 C12.4 5.3 12.75 6.0 12.75 6.95 C12.75 9.75 10.95 10.45 8 10.55 C5.05 10.45 3.25 9.75 3.25 6.95 C3.25 6.0 3.6 5.3 4.15 4.75 Z"/>
+                <rect class="gh-eyes" x="5.5" y="6.1" width="1" height="1.5" rx="0.5"/>
+                <rect class="gh-eyes" x="9.5" y="6.1" width="1" height="1.5" rx="0.5"/>
+              </g>
+              <g class="gh-tail">
+                <path class="gh-tail-line" d="M6.5 12.35 C5.3 12.55 4.65 12.0 4.25 11.25 C3.95 10.7 3.6 10.35 3.0 10.25"/>
+                <circle class="gh-dot" cx="5.5" cy="12.2" r="0.17"/>
+                <circle class="gh-dot" cx="4.75" cy="11.75" r="0.17"/>
+                <circle class="gh-dot" cx="4.25" cy="11.05" r="0.17"/>
+                <circle class="gh-dot" cx="3.7" cy="10.5" r="0.17"/>
+              </g>
+            </g>
+          </g>
+        </svg>
+        <span class="gh-label">GitHub</span>
+      </a>
+    </div>
     <h1>アルバム</h1>
     <button class="round accent" id="newAlbum" aria-label="アルバムを作る">＋</button>
   </header>
@@ -497,6 +651,15 @@ function drawIcon(S){
   g.fillStyle='#e23b3b';g.beginPath();g.arc(0,0,7*u,0,7);g.fill();
   g.fillStyle='rgba(255,255,255,.55)';g.beginPath();g.arc(-2.3*u,-2.3*u,2.2*u,0,7);g.fill();
   g.restore();
+  // 左上に Claude Code のキャラクター（画面左上で動いているものと同じドット絵）
+  (function(){
+    var p=S/64, ox=S*0.11, oy=S*0.11;
+    var px=function(x,y,w,h,col){g.fillStyle=col;g.fillRect(ox+x*p,oy+y*p,w*p,h*p);};
+    var o='#d97757';
+    px(2,0,8,6,o); px(0,2,2,2,o); px(10,2,2,2,o);
+    px(2,6,1,2,o); px(4,6,1,2,o); px(7,6,1,2,o); px(9,6,1,2,o);
+    px(3,1,1,1,'#1a1612'); px(8,1,1,1,'#1a1612');
+  })();
   return c.toDataURL('image/png');
 }
 (function setIcons(){
@@ -507,6 +670,35 @@ function drawIcon(S){
   }catch(e){}
 })();
 
+/* ========== Claude Code のキャラクターと GitHub のマーク ==========
+   どちらも向きを変えずに、左右へカニ歩きするだけ */
+(function ccMascot(){
+  const svg=document.querySelector('.cc-mascot svg');
+  const ghSvg=document.querySelector('.gh-mascot svg');
+  if(!svg)return;
+  const body=svg.querySelector('.cc-hop');
+  const legs=Array.from(svg.querySelectorAll('.cc-leg'));
+  const HALF=12,STEP=2,TICK=220,PAUSE=4;
+  let x=-HALF,dir=1,wait=0,t=0;
+  const legUp=(i,up)=>legs[i].setAttribute('height',up?1:2);
+  const bob=up=>body.setAttribute('transform',up?'translate(0,-1)':'');
+  const draw=()=>{svg.style.transform=`translateX(${x}px)`;if(ghSvg)ghSvg.style.transform=`translateX(${x*0.8}px)`;};
+  setInterval(()=>{
+    if(wait>0){wait--;legs.forEach((_,i)=>legUp(i,false));bob(false);return;}
+    t++;const ph=t%2;
+    legUp(0,ph===0);legUp(2,ph===0);legUp(1,ph===1);legUp(3,ph===1);bob(ph===0);
+    x+=STEP*dir;
+    if(x<=-HALF||x>=HALF){x=Math.max(-HALF,Math.min(HALF,x));dir=-dir;wait=PAUSE;}
+    draw();
+  },TICK);
+  draw();
+})();
+(function ghMascot(){
+  const gh=document.querySelector('.gh-mascot');if(!gh)return;
+  gh.addEventListener('pointerdown',()=>{gh.classList.remove('spin');void gh.offsetWidth;gh.classList.add('spin');});
+  gh.addEventListener('animationend',e=>{if(e.animationName==='gh-spin')gh.classList.remove('spin');});
+})();
+
 /* ========== はじめ ========== */
 (async()=>{
   try{db=await openDB();albums=await getAll('albums');}
@@ -515,5 +707,87 @@ function drawIcon(S){
   renderHome();
 })();
 </script>
+<script>
+// =============================================================
+// キャラクターの自己紹介（cc-intro）
+//   左上の Claude Code（オレンジ）と GitHub のマークをタップすると、それぞれが1文字ずつ「ピッ」と鳴らしながら自己紹介する。
+//   公式ページは自己紹介の画面の「公式ページを見る」から開く
+// =============================================================
+(function ccIntro() {
+  const APP = 'わたしのアルバム';
+  const INTRO = {
+    cc: {
+      name: 'Claude Code（クロード・コード）',
+      link: 'https://claude.com/claude-code',
+      text: 'やあ！ ぼくは Claude Code。\nAnthropic が作った AI だよ。\n話しかけるだけで アプリを\n作ったり 直したり できるんだ。\nこの' + APP + 'も\nいっしょに作ったよ！'
+    },
+    gh: {
+      name: 'GitHub（ギットハブ）',
+      link: 'https://github.com/aaiuioo-maker/shashin-album',
+      text: 'ぼくは GitHub の オクトキャット。\nプログラムを しまっておく\n大きな本だな だよ。\n' + APP + 'は ここに置いてあって\nスマホからも 開けるんだ。'
+    }
+  };
+  const overlay = document.getElementById('ccIntro');
+  const box = overlay && overlay.querySelector('.ccx-box');
+  if (!box) return;
+  const msg = box.querySelector('.ccx-msg');
+  let full = '', pos = 0, timer = null, ac = null;
+
+  // 効果音（このアプリの音とは別に、自己紹介だけで使う）
+  function tone(freq, dur, vol) {
+    try {
+      if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.connect(g); g.connect(ac.destination);
+      o.type = 'square'; o.frequency.setValueAtTime(freq, ac.currentTime);
+      g.gain.setValueAtTime(vol, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+      o.start(); o.stop(ac.currentTime + dur + 0.02);
+    } catch (e) {}
+  }
+  const blip = () => tone(1100, 0.03, 0.045);
+
+  function open(who) {
+    const d = INTRO[who];
+    box.dataset.who = who;
+    box.querySelector('.ccx-name').textContent = d.name;
+    box.querySelector('.ccx-link').href = d.link;
+    // 自己紹介の大きい絵が空のとき（左右に歩く版など）は、左上のキャラクターの絵を写して出す
+    const big = box.querySelector('.ccx-pic-cc svg');
+    if (who === 'cc' && !big.innerHTML.trim()) {
+      const src = document.querySelector('.cc-mascot svg');
+      if (src) { big.setAttribute('viewBox', src.getAttribute('viewBox')); big.innerHTML = src.innerHTML; }
+    }
+    full = d.text; pos = 0; msg.textContent = '';
+    overlay.classList.add('show');
+    tone(1200, 0.05, 0.04);
+    clearTimeout(timer); timer = setTimeout(type, 300);
+  }
+  function type() {
+    if (pos >= full.length) return;
+    pos++; msg.textContent = full.slice(0, pos);
+    const c = full.charAt(pos - 1);
+    if (c !== ' ' && c !== '\n' && c !== '…') blip();
+    timer = setTimeout(type, c === '\n' ? 300 : 45);
+  }
+  // 文字の途中でタップしたら、残りを一気に出す
+  msg.addEventListener('click', () => { clearTimeout(timer); pos = full.length; msg.textContent = full; });
+  function close() { clearTimeout(timer); overlay.classList.remove('show'); tone(440, 0.08, 0.04); }
+  box.querySelector('.ccx-close').addEventListener('click', close);
+  overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+
+  document.querySelectorAll('.cc-mascot').forEach(el => {
+    if (el.closest('#ccIntro')) return;
+    el.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); open('cc'); });
+  });
+  // GitHub のマークは、くるっと1回転してから自己紹介
+  document.querySelectorAll('.gh-mascot').forEach(el => {
+    if (el.closest('#ccIntro')) return;
+    el.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); setTimeout(() => open('gh'), 450); });
+  });
+})();
+</script>
+
 </body>
 </html>
