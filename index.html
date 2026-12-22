@@ -56,18 +56,30 @@ header h2{font-size:18px;margin:0;flex:1;text-align:center;font-weight:700;white
 .ph img{width:100%;height:100%;object-fit:cover;display:block}
 .ph .star{position:absolute;right:4px;bottom:3px;font-size:15px;text-shadow:0 1px 3px rgba(0,0,0,.5)}
 .label{font-size:13px;color:var(--sub);font-weight:700;padding:12px 16px 6px}
+/* 写真を選ぶ */
+.selbtn{flex:none;background:var(--card);color:var(--accent);border:1.5px solid var(--accent);border-radius:12px;padding:0 18px;font-weight:700;font-size:16px}
+.selbtn.gray{color:var(--sub);border-color:var(--line)}
+#selCount{flex:1;align-self:center;font-weight:700;font-size:15px}
+.addbar.sel{position:sticky;top:calc(61px + env(safe-area-inset-top));z-index:4;background:rgba(247,244,239,.95);padding-top:8px}
+.addbar.sel .selbtn{padding:10px 14px;font-size:14px}
+.ph .chk{position:absolute;left:6px;top:6px;width:24px;height:24px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.25);color:#fff;display:grid;place-items:center;font-size:14px;font-weight:800;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.ph.on img{opacity:.6}
+.ph.on .chk{background:var(--accent)}
+#moveBar{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(247,244,239,.95);border-top:1px solid var(--line);display:flex}
+#moveBar button:disabled{opacity:.4;box-shadow:none}
+#album.selecting{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 /* viewer */
 #viewer{position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column}
 #vtrack{flex:1;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
 #vtrack::-webkit-scrollbar{display:none}
-.slide{flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always;display:grid;place-items:center;overflow:hidden}
+.slide{flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always;display:grid;place-items:center;overflow:hidden;touch-action:pan-x pinch-zoom}
 .slide img{max-width:100%;max-height:100%;object-fit:contain;display:block;transition:transform .2s}
-.slide.zoom{overflow:auto;place-items:start}
+.slide.zoom{overflow:auto;place-items:start;touch-action:auto}
 .slide.zoom img{max-width:none;max-height:none;width:220%}
 .vtop,.vbot{position:absolute;left:0;right:0;display:flex;align-items:center;color:#fff;z-index:2;transition:opacity .2s}
 .vtop{top:0;padding:calc(8px + env(safe-area-inset-top)) 12px 20px;background:linear-gradient(rgba(0,0,0,.55),transparent);justify-content:space-between}
 .vbot{bottom:0;padding:24px 8px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.6));justify-content:space-around}
-#viewer.bare .vtop,#viewer.bare .vbot{opacity:0;pointer-events:none}
+#viewer.bare .vtop,#viewer.bare .vbot,#viewer.pull .vtop,#viewer.pull .vbot{opacity:0;pointer-events:none}
 .vbtn{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;min-width:60px;color:#fff}
 .vbtn span{font-size:24px;line-height:1}
 .vclose{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.18);font-size:20px;color:#fff}
@@ -269,8 +281,10 @@ header h2{font-size:18px;margin:0;flex:1;text-align:center;font-weight:700;white
     <h2 id="albumTitle"></h2>
     <div style="min-width:84px;display:flex;justify-content:flex-end"><button class="round" id="albumMore" aria-label="メニュー">⋯</button></div>
   </header>
-  <div class="addbar"><button class="addbtn" id="addPhotos">＋ 写真を入れる</button></div>
+  <div class="addbar" id="addBar"><button class="addbtn" id="addPhotos">＋ 写真を入れる</button><button class="selbtn" id="selStart">選ぶ</button></div>
+  <div class="addbar sel hidden" id="selBar"><div id="selCount"></div><button class="selbtn" id="selAll">すべて選ぶ</button><button class="selbtn gray" id="selEnd">やめる</button></div>
   <div id="albumBody"></div>
+  <div id="moveBar" class="hidden"><button class="addbtn" id="moveBtn">📁 ほかのアルバムに移す</button></div>
 </section>
 
 <!-- 写真を大きく見る -->
@@ -445,12 +459,12 @@ function refresh(){if(cur)renderAlbum();else renderHome();}
 
 /* ========== アルバムの中 ========== */
 function openAlbum(a){
-  cur=a;$('home').classList.add('hidden');$('album').classList.remove('hidden');
+  cur=a;selected=null;$('home').classList.add('hidden');$('album').classList.remove('hidden');
   window.scrollTo(0,0);renderAlbum();
   history.pushState({album:a.id},'');
 }
 function closeAlbum(){
-  cur=null;$('album').classList.add('hidden');$('home').classList.remove('hidden');renderHome();
+  cur=null;selected=null;$('album').classList.add('hidden');$('home').classList.remove('hidden');renderHome();
 }
 function makeOrder(a){
   const favs=(a.favs||[]).filter(id=>a.photoIds.includes(id));
@@ -460,9 +474,10 @@ function makeOrder(a){
 function renderAlbum(){
   const a=cur;$('albumTitle').textContent=a.name;
   const {favs,others,all}=makeOrder(a);order=all;
+  updateSelBar();
   const body=$('albumBody');
   if(!all.length){body.innerHTML=`<div class="blank"><div class="big">🖼️</div>まだ写真がありません。<br>「＋ 写真を入れる」から<br>iPhone の写真を選んでください。<br>いっぺんに何枚でも選べます。</div>`;return;}
-  const tile=(id,i)=>`<div class="ph" data-i="${i}" data-id="${id}">${favs.includes(id)?'<span class="star">⭐</span>':''}</div>`;
+  const tile=(id,i)=>`<div class="ph" data-i="${i}" data-id="${id}">${favs.includes(id)?'<span class="star">⭐</span>':''}${selected?`<span class="chk">${selected.has(id)?'✓':''}</span>`:''}</div>`;
   let h='';
   if(favs.length){h+=`<div class="label">⭐ ピン止めした写真</div><div class="photos">${favs.map((id,i)=>tile(id,i)).join('')}</div>`;}
   if(others.length){h+=`${favs.length?'<div class="label">ほかの写真（新しい順）</div>':''}<div class="photos">${others.map((id,i)=>tile(id,i+favs.length)).join('')}</div>`;}
@@ -470,7 +485,49 @@ function renderAlbum(){
   body.innerHTML=h;
   const io=new IntersectionObserver(ents=>ents.forEach(en=>{if(!en.isIntersecting)return;io.unobserve(en.target);
     thumbURL(en.target.dataset.id).then(u=>{if(u)en.target.insertAdjacentHTML('afterbegin',`<img src="${u}" alt="">`)});}),{rootMargin:'400px'});
-  body.querySelectorAll('.ph').forEach(el=>{io.observe(el);el.onclick=()=>openViewer(+el.dataset.i);});
+  body.querySelectorAll('.ph').forEach(el=>{io.observe(el);el.classList.toggle('on',!!selected&&selected.has(el.dataset.id));
+    el.onclick=()=>{if(selected)toggleSel(el);else openViewer(+el.dataset.i);};});
+}
+
+/* ========== 写真を選んで、ほかのアルバムに移す ========== */
+let selected=null;     // 選んでいるときだけ Set（写真の id）
+function updateSelBar(){
+  const on=!!selected,n=on?selected.size:0;
+  $('album').classList.toggle('selecting',on);
+  $('addBar').classList.toggle('hidden',on);$('selBar').classList.toggle('hidden',!on);$('moveBar').classList.toggle('hidden',!on);
+  $('selStart').classList.toggle('hidden',!order.length);
+  $('selCount').textContent=n?`${n}枚 選びました`:'写真をタップ';
+  $('selAll').textContent=n&&n===order.length?'全部はずす':'すべて選ぶ';
+  $('moveBtn').disabled=!n;
+}
+function toggleSel(el){
+  const id=el.dataset.id,on=!selected.has(id);
+  if(on)selected.add(id);else selected.delete(id);
+  el.classList.toggle('on',on);el.querySelector('.chk').textContent=on?'✓':'';updateSelBar();
+}
+$('selStart').onclick=()=>{selected=new Set();renderAlbum();};
+$('selEnd').onclick=()=>{selected=null;renderAlbum();};
+$('selAll').onclick=()=>{selected=new Set(selected.size===order.length?[]:order);renderAlbum();};
+$('moveBtn').onclick=()=>{
+  const items=albums.filter(a=>a!==cur).map(a=>({label:`${a.name}（${a.photoIds.length}枚）`,fn:()=>moveSelected(a)}));
+  items.push({label:'＋ 新しいアルバムを作って移す',fn:async()=>{
+    const name=await askName('新しいアルバム');if(!name)return;
+    await moveSelected({id:uid(),name,pinned:false,pinnedAt:0,cover:null,photoIds:[],favs:[],created:Date.now(),updated:Date.now()});}});
+  sheet(`選んだ ${selected.size}枚を、どのアルバムに移しますか？`,items);
+};
+async function moveSelected(to){
+  const from=cur,ids=from.photoIds.filter(id=>selected.has(id));if(!ids.length)return;
+  const add=ids.filter(id=>!to.photoIds.includes(id));
+  const pins=(from.favs||[]).filter(id=>add.includes(id)); // ⭐はついたまま移す
+  const newTo={...to,photoIds:[...to.photoIds,...add],favs:[...(to.favs||[]),...pins],updated:Date.now()};
+  const newFrom={...from,photoIds:from.photoIds.filter(id=>!ids.includes(id)),favs:(from.favs||[]).filter(id=>!ids.includes(id)),
+    cover:ids.includes(from.cover)?null:from.cover,updated:Date.now()};
+  // 2つのアルバムをいっぺんに保存する（とちゅうで止まっても写真がなくならないように）
+  try{await tx('albums','readwrite',s=>{s.put(newTo);s.put(newFrom);});}
+  catch(err){console.error(err);toast('移せませんでした');return;}
+  Object.assign(to,newTo);Object.assign(from,newFrom);
+  if(!albums.includes(to))albums.push(to);
+  selected=null;refresh();toast(`${ids.length}枚を「${to.name}」に移しました`);
 }
 
 /* ========== 写真を入れる ========== */
@@ -537,15 +594,18 @@ function openViewer(i){
   requestAnimationFrame(()=>{tr.scrollLeft=i*tr.clientWidth;loadAround();updateBar();});
   history.pushState({viewer:1},'');
 }
+let skipPop=false;     // 自分で history をもどしたときは popstate で何もしない
 function closeViewer(fromPop){
+  resetPull();
   $('viewer').classList.add('hidden');$('vtrack').innerHTML='';document.body.style.overflow='';
   trimFull([]);
-  if(!fromPop&&history.state&&history.state.viewer)history.back();
+  if(!fromPop&&history.state&&history.state.viewer){skipPop=true;history.back();}
 }
 async function loadAround(){
   const slides=$('vtrack').children,keep=[];
   for(let k=vIndex-1;k<=vIndex+1;k++){
     if(k<0||k>=order.length)continue;const id=order[k];keep.push(id);
+    if(!slides[k])return; // とちゅうで閉じたとき
     const img=slides[k].querySelector('img');
     if(!img.getAttribute('src')){const t=await thumbURL(id);if(!img.getAttribute('src'))img.src=t;}
     if(!img.dataset.full){img.dataset.full=1;fullURL(id).then(u=>{if(u)img.src=u;});}
@@ -577,6 +637,42 @@ $('vtrack').addEventListener('click',e=>{
     return;}
   lastTap=now;tapT=setTimeout(()=>$('viewer').classList.toggle('bare'),300);
 });
+// 下にスライドすると、写真の一覧にもどる
+let pull=null;
+function resetPull(){
+  if(pull&&pull.img){pull.img.style.transition='';pull.img.style.transform='';}
+  pull=null;$('viewer').classList.remove('pull');$('viewer').style.background='';
+}
+$('vtrack').addEventListener('touchstart',e=>{
+  if(pull&&pull.closing)return;
+  resetPull();
+  const sl=e.target.closest('.slide');
+  if(e.touches.length!==1||!sl||sl.classList.contains('zoom')||(window.visualViewport&&visualViewport.scale>1.01))return;
+  const t=e.touches[0];pull={x:t.clientX,y:t.clientY,dy:0,at:Date.now(),img:sl.querySelector('img'),on:false};
+},{passive:true});
+$('vtrack').addEventListener('touchmove',e=>{
+  if(!pull||pull.closing)return;
+  if(e.touches.length!==1){resetPull();return;}
+  const t=e.touches[0],dx=t.clientX-pull.x,dy=t.clientY-pull.y;
+  if(!pull.on){
+    if(Math.max(Math.abs(dx),Math.abs(dy))<8)return;
+    if(dy<=Math.abs(dx)*1.2){pull=null;return;} // 横や上のスライド
+    pull.on=true;pull.img.style.transition='none';$('viewer').classList.add('pull');
+  }
+  if(e.cancelable)e.preventDefault();
+  pull.dy=Math.max(0,dy);const k=Math.min(1,pull.dy/400);
+  pull.img.style.transform=`translate(${dx*.5}px,${pull.dy}px) scale(${1-k*.3})`;
+  $('viewer').style.background=`rgba(0,0,0,${1-k*.8})`;
+},{passive:false});
+$('vtrack').addEventListener('touchend',()=>{
+  if(!pull||pull.closing)return;
+  const fast=pull.dy>40&&pull.dy/(Date.now()-pull.at)>.5;
+  if(!pull.on||(pull.dy<100&&!fast)){resetPull();return;}
+  pull.closing=true;pull.img.style.transition='transform .16s ease-in';
+  pull.img.style.transform=`translateY(${window.innerHeight}px) scale(.7)`;$('viewer').style.background='transparent';
+  setTimeout(()=>{if($('viewer').classList.contains('hidden'))return;closeViewer();renderAlbum();},160);
+});
+$('vtrack').addEventListener('touchcancel',()=>{if(pull&&!pull.closing)resetPull();});
 window.addEventListener('resize',()=>{if(!$('viewer').classList.contains('hidden')){const tr=$('vtrack');tr.scrollLeft=vIndex*tr.clientWidth;}});
 $('vClose').onclick=()=>{closeViewer();renderAlbum();};
 $('vFav').onclick=async()=>{
@@ -620,6 +716,7 @@ $('backBtn').onclick=()=>history.back();
 $('albumMore').onclick=()=>albumMenu(cur);
 $('newAlbum').onclick=newAlbum;
 window.addEventListener('popstate',()=>{
+  if(skipPop){skipPop=false;return;}
   if(!$('viewer').classList.contains('hidden')){closeViewer(true);renderAlbum();return;}
   if(cur)closeAlbum();
 });
