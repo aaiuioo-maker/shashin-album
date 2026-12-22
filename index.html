@@ -65,7 +65,9 @@ header h2{font-size:18px;margin:0;flex:1;text-align:center;font-weight:700;white
 .ph .chk{position:absolute;left:6px;top:6px;width:24px;height:24px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.25);color:#fff;display:grid;place-items:center;font-size:14px;font-weight:800;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.35)}
 .ph.on img{opacity:.6}
 .ph.on .chk{background:var(--accent)}
-#moveBar{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(247,244,239,.95);border-top:1px solid var(--line);display:flex}
+#moveBar{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(247,244,239,.95);border-top:1px solid var(--line);display:flex;gap:10px}
+#moveBar .addbtn{padding:12px 6px;font-size:15px}
+#moveBar #sendBtn{flex:0 0 34%;background:var(--card);color:var(--accent);border:1.5px solid var(--accent);box-shadow:none}
 #moveBar button:disabled{opacity:.4;box-shadow:none}
 #album.selecting{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 /* viewer */
@@ -284,7 +286,7 @@ header h2{font-size:18px;margin:0;flex:1;text-align:center;font-weight:700;white
   <div class="addbar" id="addBar"><button class="addbtn" id="addPhotos">＋ 写真を入れる</button><button class="selbtn" id="selStart">選ぶ</button></div>
   <div class="addbar sel hidden" id="selBar"><div id="selCount"></div><button class="selbtn" id="selAll">すべて選ぶ</button><button class="selbtn gray" id="selEnd">やめる</button></div>
   <div id="albumBody"></div>
-  <div id="moveBar" class="hidden"><button class="addbtn" id="moveBtn">📁 ほかのアルバムに移す</button></div>
+  <div id="moveBar" class="hidden"><button class="addbtn" id="moveBtn">📁 ほかのアルバムに移す</button><button class="addbtn" id="sendBtn">⬆️ 送る</button></div>
 </section>
 
 <!-- 写真を大きく見る -->
@@ -498,7 +500,7 @@ function updateSelBar(){
   $('selStart').classList.toggle('hidden',!order.length);
   $('selCount').textContent=n?`${n}枚 選びました`:'写真をタップ';
   $('selAll').textContent=n&&n===order.length?'全部はずす':'すべて選ぶ';
-  $('moveBtn').disabled=!n;
+  $('moveBtn').disabled=$('sendBtn').disabled=!n;
 }
 function toggleSel(el){
   const id=el.dataset.id,on=!selected.has(id);
@@ -694,12 +696,49 @@ $('vCopy').onclick=()=>{
     albums.push(a);await putOne('albums',a);toast(`「${name}」を作って入れました`);}});
   sheet('どのアルバムにも入れますか？',items);
 };
-$('vShare').onclick=async()=>{
-  const p=await getOne('photos',order[vIndex]);if(!p)return;
-  const f=new File([p.full],(p.name&&/\.(jpe?g|png|webp)$/i.test(p.name))?p.name:'photo.jpg',{type:p.full.type||'image/jpeg'});
-  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});}catch(_){}}
-  else{const u=URL.createObjectURL(f);const a=document.createElement('a');a.href=u;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),3000);}
+$('vShare').onclick=()=>{
+  const id=order[vIndex];
+  sheet('写真を送る',[
+    {label:'⬆️ アプリを選んで送る（Claude など）',fn:()=>sharePhotos([id])},
+    {label:'📋 コピーする（はりつけて使う）',fn:()=>copyPhoto(id)},
+  ]);
 };
+$('sendBtn').onclick=()=>sharePhotos(order.filter(id=>selected.has(id)));
+// 送るためのファイルを作る。中身を読みこんでおくと、受けとるアプリが読みそこねにくい
+async function photoFile(id,i){
+  const p=await getOne('photos',id);if(!p)return null;
+  const type=p.full.type||'image/jpeg',ext=type==='image/png'?'png':type==='image/webp'?'webp':'jpg';
+  return new File([await p.full.arrayBuffer()],`photo-${i+1}.${ext}`,{type});
+}
+async function sharePhotos(ids){
+  let files;
+  try{files=(await Promise.all(ids.map(photoFile))).filter(Boolean);}
+  catch(err){console.error(err);toast('写真を読めませんでした');return;}
+  if(!files.length)return;
+  if(!(navigator.canShare&&navigator.canShare({files}))){ // 共有できない端末では保存する
+    files.forEach(f=>{const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),3000);});
+    toast('共有できないので、保存しました');return;
+  }
+  const go=async()=>{
+    try{await navigator.share({files});if(selected){selected=null;refresh();}}
+    catch(err){
+      if(err.name==='AbortError')return; // 自分でやめたとき
+      // 準備に時間がかかると、もう一度タップが必要になる
+      if(err.name==='NotAllowedError')return sheet(`${files.length}枚の準備ができました`,[{label:'⬆️ 送る',fn:go}]);
+      console.error(err);toast('送れませんでした');
+    }
+  };
+  return go();
+}
+async function copyPhoto(id){
+  const png=async()=>{ // コピーは PNG だけができる
+    const p=await getOne('photos',id),im=await loadImg(p.full),cv=document.createElement('canvas');
+    cv.width=im.naturalWidth;cv.height=im.naturalHeight;cv.getContext('2d').drawImage(im,0,0);URL.revokeObjectURL(im.src);
+    return new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error('toBlob')),'image/png'));
+  };
+  try{await navigator.clipboard.write([new ClipboardItem({'image/png':png()})]);toast('コピーしました。はりつけて使えます');}
+  catch(err){console.error(err);toast('コピーできませんでした');}
+}
 $('vDel').onclick=()=>sheet('この写真をアルバムから消しますか？\n（iPhone の写真アプリの写真は消えません）',[
   {label:'写真を消す',danger:true,fn:async()=>{
     const id=order[vIndex];
